@@ -1,93 +1,71 @@
-import User from "../models/User.js";
-import jwt from 'jsonwebtoken'
-import bcrypt from "bcryptjs";
-import Chat from "../models/Chat.js";
+import User from '../models/User.js';
+import Chat from '../models/Chat.js';
+import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
+import sequelize from '../configs/db.js';
 
-//GENERATE JWT
 const generateToken = (id) => {
-    return jwt .sign({id}, process.env.JWT_SECRET, {
-        expiresIn: '30d'
-    })
-}
+    return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' });
+};
 
-
-//API TO REGISTER USER
-
-
-export const registerUser = async(req, res) => {
-    const { name, email, password} = req.body;
-
+// REGISTER USER
+export const registerUser = async (req, res) => {
+    const { name, email, password } = req.body;
     try {
-        const userExist = await User.findOne({email})
-
-        if(userExist){
-            return res.json({success: false, message: "User already exist"})
+        const userExist = await User.findOne({ where: { email } });
+        if (userExist) {
+            return res.json({ success: false, message: 'User already exist' });
         }
-
-        const user = await User.create({name, email, password})
-
-        const token = generateToken(user._id)
-        res.json({success:true, token})
-
+        const user = await User.create({ name, email, password });
+        const token = generateToken(user.id);
+        res.json({ success: true, token });
     } catch (error) {
-        return res.json({success: false, message: error.message })
+        res.json({ success: false, message: error.message });
     }
-}
+};
 
-// API TO LOGIN USER
-
-export const loginUser = async (req , res) => {
-    const { email, password} = req.body;
-
+// LOGIN USER
+export const loginUser = async (req, res) => {
+    const { email, password } = req.body;
     try {
-        const user = await User.findOne({email})
-        if(user){
-            const isMatch = await bcrypt.compare(password, user.password)
-
-            if(isMatch){
-                const token = generateToken(user._id);
-                return res.json({success: true, token})
+        const user = await User.findOne({ where: { email } });
+        if (user) {
+            const isMatch = await bcrypt.compare(password, user.password);
+            if (isMatch) {
+                const token = generateToken(user.id);
+                return res.json({ success: true, token });
             }
         }
-        return res.json({success:false, message: 'Invalid email or password'})
+        res.json({ success: false, message: 'Invalid email or password' });
     } catch (error) {
-        return res.json({success: false, message: error.message })
+        res.json({ success: false, message: error.message });
     }
-}
+};
 
-// API TO GET USER DATA
-
+// GET USER DATA
 export const getUser = async (req, res) => {
     try {
-        const user = req.user;
-        return res.json({success:true, user})
+        res.json({ success: true, user: req.user });
     } catch (error) {
-        return res.json({success: false, message: error.message })
+        res.json({ success: false, message: error.message });
     }
-}
+};
 
-//API TO GET PUBLISHED IMAGES
-export const getPublishedImages = async( req, res) => {
+// GET PUBLISHED IMAGES — query JSONB messages array
+export const getPublishedImages = async (req, res) => {
     try {
-        const publishedImageMessages = await Chat.aggregate([
-            {$unwind: "$messages"},
-            {
-                $match: {
-                    "messages.isImage": true,
-                    "messages.isPublished": true
-                }
-            },
-            {
-                $project: {
-                    _id: 0,
-                    imageUrl: "$messages.content",
-                    userName: "$userName"
-                }
-            }
-        ])
-
-        res.json({success: true, images: publishedImageMessages.reverse()});
+        const [rows] = await sequelize.query(`
+            SELECT
+                msg->>'content' AS "imageUrl",
+                c."userName"
+            FROM chats c,
+                 jsonb_array_elements(c.messages) AS msg
+            WHERE (msg->>'isImage')::boolean = true
+              AND (msg->>'isPublished')::boolean = true
+            ORDER BY c."createdAt" DESC
+        `);
+        res.json({ success: true, images: rows });
     } catch (error) {
-        return res.json({success: false, message: error.message });
+        res.json({ success: false, message: error.message });
     }
-}
+};

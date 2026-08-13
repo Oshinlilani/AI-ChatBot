@@ -1,20 +1,38 @@
-import mongoose from "mongoose";
+import { DataTypes } from 'sequelize';
+import sequelize from '../configs/db.js';
+import User from './User.js';
 
-const Chatschema = new mongoose.Schema({
-    userId : {type: String, ref: 'User', required: true},
-    userName : {type: String, required: true},
-    name : {type: String, required: true},
-    messages : [
-        {
-            isImage: { type: Boolean, required: true },
-            isPublished: { type: Boolean, default: false},
-            role: { type: String, required: true},
-            content: { type: String, required: true },
-            timestamp: { type: Number, required: true},
-        }
-    ]
-}, {timestamps: true})
+const Chat = sequelize.define('Chat', {
+    id: {
+        type: DataTypes.UUID,
+        defaultValue: DataTypes.UUIDV4,
+        primaryKey: true,
+    },
+    userId: {
+        type: DataTypes.UUID,
+        allowNull: false,
+        references: { model: 'users', key: 'id' },
+    },
+    userName: {
+        type: DataTypes.STRING,
+        allowNull: false,
+    },
+    name: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        defaultValue: 'New Chat',
+    },
+    // messages stored as JSONB array
+    messages: {
+        type: DataTypes.JSONB,
+        defaultValue: [],
+    },
+}, {
+    tableName: 'chats',
+    timestamps: true,
+});
 
-const Chat = mongoose.model('Chat', Chatschema)
+Chat.belongsTo(User, { foreignKey: 'userId' });
+User.hasMany(Chat, { foreignKey: 'userId' });
 
 export default Chat;

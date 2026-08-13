@@ -1,49 +1,40 @@
-import Chat from "../models/Chat.js"
+import Chat from '../models/Chat.js';
 
-
-//API CONTROLLER FOR CREATING A NEW CHAT
-
+// CREATE CHAT
 export const createChat = async (req, res) => {
     try {
-        const userId = req.user._id
-
-        const chatData = {
-            userId,
+        await Chat.create({
+            userId: req.user.id,
             messages: [],
-            name: "New Chat",
-            userName: req.user.name
-        }
-
-        await Chat.create(chatData)
-        res.json({success: true, message: "Chat created"})
+            name: 'New Chat',
+            userName: req.user.name,
+        });
+        res.json({ success: true, message: 'Chat created' });
     } catch (error) {
-        res.json({ success: false, message: error.message })
+        res.json({ success: false, message: error.message });
     }
-}
+};
 
-//API CONTROLLER FOR GETTING CHATS
-
+// GET CHATS
 export const getChats = async (req, res) => {
     try {
-        const userId = req.user._id
-        const chats = await Chat.find({userId}).sort({ updatedAt: -1})
-
-        res.json({success: true, chats})
+        const chats = await Chat.findAll({
+            where: { userId: req.user.id },
+            order: [['updatedAt', 'DESC']],
+        });
+        res.json({ success: true, chats });
     } catch (error) {
-        res.json({ success: false, message: error.messages })
+        res.json({ success: false, message: error.message });
     }
-}
+};
 
-//API CONTROLLER FOR DELETING A CHAT
+// DELETE CHAT
 export const deleteChats = async (req, res) => {
     try {
-        const userId = req.user._id
         const { chatId } = req.body;
-
-        await Chat.deleteOne({_id: chatId, userId})
-
-        res.json({success: true, message: "Chat Deleted"})
+        await Chat.destroy({ where: { id: chatId, userId: req.user.id } });
+        res.json({ success: true, message: 'Chat Deleted' });
     } catch (error) {
-        res.json({ success: false, message: error.messages })
+        res.json({ success: false, message: error.message });
     }
-}
+};

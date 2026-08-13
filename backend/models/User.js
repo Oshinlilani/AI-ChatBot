@@ -1,23 +1,41 @@
-import mongoose from "mongoose";
-import bcrypt from 'bcryptjs'
+import { DataTypes } from 'sequelize';
+import bcrypt from 'bcryptjs';
+import sequelize from '../configs/db.js';
 
-const userSchema = new mongoose.Schema({
-    name: {type: String, required: true},
-    email: {type: String, required: true, unique: true},
-    password: {type: String, required: true},
-    credits: { type:Number, default: 20},
-})
-
-// HASH PASSWORD BEFORE SAVING
-userSchema.pre('save', async function(next){
-    if(!this.isModified('password')){
-        return next()
-    }
-    const salt = await bcrypt.genSalt(10)
-    this.password = await bcrypt.hash(this.password, salt)
-    next();
-})
-
-const User = mongoose.model('User', userSchema);
+const User = sequelize.define('User', {
+    id: {
+        type: DataTypes.UUID,
+        defaultValue: DataTypes.UUIDV4,
+        primaryKey: true,
+    },
+    name: {
+        type: DataTypes.STRING,
+        allowNull: false,
+    },
+    email: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        unique: true,
+    },
+    password: {
+        type: DataTypes.STRING,
+        allowNull: false,
+    },
+    credits: {
+        type: DataTypes.INTEGER,
+        defaultValue: 20,
+    },
+}, {
+    tableName: 'users',
+    timestamps: true,
+    hooks: {
+        beforeSave: async (user) => {
+            if (user.changed('password')) {
+                const salt = await bcrypt.genSalt(10);
+                user.password = await bcrypt.hash(user.password, salt);
+            }
+        },
+    },
+});
 
 export default User;
