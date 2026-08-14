@@ -11,7 +11,10 @@ const app = express()
 await connectDB()
 
 //MIDDLEWARE
-app.use(cors())
+app.use(cors({
+  origin: "https://ai-chat-bot-lilac-alpha.vercel.app",
+  credentials: true
+}));
 app.use(express.json())
 
 //ROUTES
